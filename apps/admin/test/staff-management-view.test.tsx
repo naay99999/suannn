@@ -7,11 +7,13 @@ import { Toaster } from '@workspace/ui/components/toast'
 const { default: userEvent } = await import('@testing-library/user-event')
 
 const sentResets: string[] = []
+// Relative to now: a fixed date turns this pending invitation into an expired one once it passes.
+const inviteExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 beforeEach(() => { sentResets.length = 0 })
 
 mock.module('../src/pages/settings/_components/staff-management-api', () => ({
   listStaff: async () => ({ items: [{ id: 'staff-1', name: 'Support User', email: 'support@example.com', role: 'support', banned: false, staffActivatedAt: '2026-01-01T00:00:00.000Z' }], nextCursor: null }),
-  listStaffInvitations: async () => ({ items: [{ id: 'invite-1', email: 'new@example.com', role: 'catalog_manager', expiresAt: '2026-12-01T00:00:00.000Z', acceptedAt: null, revokedAt: null }], nextCursor: null }),
+  listStaffInvitations: async () => ({ items: [{ id: 'invite-1', email: 'new@example.com', role: 'catalog_manager', expiresAt: inviteExpiresAt, acceptedAt: null, revokedAt: null }], nextCursor: null }),
   inviteStaff: async () => undefined,
   changeStaffRole: async () => undefined,
   suspendStaff: async () => undefined,
