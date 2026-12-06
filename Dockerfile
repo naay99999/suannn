@@ -21,11 +21,45 @@ COPY . .
 ARG VITE_API_URL=http://localhost:6767
 ARG VITE_ADMIN_URL=http://localhost:4184
 ARG VITE_SITE_URL=http://localhost:4183
-ENV VITE_API_URL=$VITE_API_URL VITE_ADMIN_URL=$VITE_ADMIN_URL VITE_SITE_URL=$VITE_SITE_URL
+# Storefront tracking; empty disables each one.
+ARG VITE_POSTHOG_KEY=
+ARG VITE_POSTHOG_HOST=
+ARG VITE_META_PIXEL_ID=
+ARG VITE_TIKTOK_PIXEL_CODE=
+ARG VITE_GOOGLE_ADS_ID=
+ENV VITE_API_URL=$VITE_API_URL VITE_ADMIN_URL=$VITE_ADMIN_URL VITE_SITE_URL=$VITE_SITE_URL \
+  VITE_POSTHOG_KEY=$VITE_POSTHOG_KEY VITE_POSTHOG_HOST=$VITE_POSTHOG_HOST \
+  VITE_META_PIXEL_ID=$VITE_META_PIXEL_ID VITE_TIKTOK_PIXEL_CODE=$VITE_TIKTOK_PIXEL_CODE \
+  VITE_GOOGLE_ADS_ID=$VITE_GOOGLE_ADS_ID
 RUN bun --filter storefront build && bun --filter admin build
 
 FROM caddy:2-alpine AS web
-COPY deploy/Caddyfile /etc/caddy/Caddyfile
+# Serves both SPAs; TLS terminates at the ingress (Traefik on Dokploy).
+# try_files falls back to index.html so client-side routes survive a reload.
+COPY <<'EOF' /etc/caddy/Caddyfile
+{
+	auto_https off
+	admin off
+}
+
+(spa) {
+	encode zstd gzip
+	header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	header /index.html Cache-Control "no-cache"
+	try_files {path} /index.html
+	file_server
+}
+
+:4183 {
+	root * /srv/storefront
+	import spa
+}
+
+:4184 {
+	root * /srv/admin
+	import spa
+}
+EOF
 COPY --from=build-web /app/apps/storefront/dist /srv/storefront
 COPY --from=build-web /app/apps/admin/dist /srv/admin
 EXPOSE 4183 4184
